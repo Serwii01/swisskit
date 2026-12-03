@@ -1,0 +1,38 @@
+---
+import { ads } from '../lib/ads';
+import type { Lang } from '../lib/catalog';
+const {lang}=Astro.props as {lang:Lang};
+---
+{ads.enabled && ads.publisherValid && /^\d+$/.test(ads.slot) &&
+  <aside class="ad-slot" hidden aria-label={lang==='es'?'Publicidad':'Advertisement'} data-publisher={ads.publisher} data-slot={ads.slot}>
+    <p>{lang==='es'?'Publicidad':'Advertisement'}</p>
+  </aside>
+}
+<script>
+  // The certified CMP adapter supplies this signal after validating the current consent.
+  // Place audited ads on public catalog/guide pages only.
+  let loaded=false;
+  window.addEventListener('swisskit:ad-consent',event=>{
+    if(!(event instanceof CustomEvent) || event.detail?.granted!==true || loaded)return;
+    const container=document.querySelector<HTMLElement>('.ad-slot');
+    if(!container)return;
+    loaded=true;
+    const script=document.createElement('script');
+    script.src='https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client='+container.dataset.publisher;
+    script.async=true;script.crossOrigin='anonymous';
+    script.addEventListener('load',()=>{
+      const ins=document.createElement('ins');
+      ins.className='adsbygoogle';
+      ins.style.display='block';
+      ins.dataset.adClient=container.dataset.publisher;
+      ins.dataset.adSlot=container.dataset.slot;
+      ins.dataset.adFormat='auto';
+      ins.dataset.fullWidthResponsive='true';
+      container.append(ins);container.hidden=false;
+      const adWindow=window as Window & {adsbygoogle?:unknown[]};
+      (adWindow.adsbygoogle ??= []).push({});
+    });
+    document.head.append(script);
+  });
+</script>
+<style>.ad-slot{margin:2rem 0;padding:1rem;border-block:1px solid var(--line);min-height:8rem}.ad-slot p{font-size:.875rem;color:var(--muted)}</style>

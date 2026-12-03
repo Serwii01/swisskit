@@ -1,0 +1,15 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import Catalog from '../../../components/Catalog.astro';
+import { languages,categoryEntries,categories,tools,tr,type Lang,type Category } from '../../../lib/catalog';
+export const getStaticPaths=()=>languages.flatMap(lang=>categoryEntries.map(([category])=>({params:{lang,category}})));
+const {lang,category}=Astro.params as {lang:Lang;category:Category};
+const title=tr(lang,categories[category]);
+const items=tools.filter(tool=>tool.category===category);
+const description=items.map(tool=>tr(lang,tool.title)).join(' · ');
+---
+<Layout lang={lang} title={title} description={description}>
+  <p class="crumb"><a href={'/'+lang+'/'}>SwissKit</a> / {title}</p>
+  <h1 class="page-title">{title}</h1>
+  <Catalog lang={lang} items={items} />
+</Layout>

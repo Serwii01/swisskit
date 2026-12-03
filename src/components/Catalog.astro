@@ -1,0 +1,13 @@
+---
+import { categories, tr, toolPath, type Lang, type Tool } from '../lib/catalog';
+const { lang, items } = Astro.props as { lang: Lang; items: Tool[] };
+---
+<ul class="cards">
+  {items.map(tool=><li data-tool={tool.id}>
+    <a href={toolPath(lang,tool.id)}>
+      <span class="category">{tr(lang,categories[tool.category])}</span>
+      <strong>{tr(lang,tool.title)}</strong>
+      <span>{tr(lang,tool.description)}</span>
+    </a>
+  </li>)}
+</ul>

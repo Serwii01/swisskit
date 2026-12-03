@@ -1,0 +1,136 @@
+---
+import { tr,type Lang } from '../lib/catalog';
+const {lang,kind}=Astro.props as {lang:Lang;kind:string};
+const l=(es:string,en:string)=>tr(lang,[es,en]);
+const accept=({image:'image/png,image/jpeg,image/webp',pdf:'application/pdf,.pdf',unzip:'.zip',audio:'audio/*',video:'video/*','pdf-extract':'application/pdf,.pdf','pdf-rotate':'application/pdf,.pdf','pdf-split':'application/pdf,.pdf','pdf-number':'application/pdf,.pdf','pdf-images':'image/jpeg,image/png'} as Record<string,string>)[kind];
+const single=['unzip','video','pdf-extract','pdf-rotate','pdf-split','pdf-number'].includes(kind);
+---
+<form class="workspace" id="files-tool" data-kind={kind} data-single={String(single)}>
+  <div class="drop" id="drop">
+    <label for="files">{l('Selecciona o arrastra archivos','Choose or drop files')}</label>
+    <input type="file" id="files" multiple={!single} accept={accept} />
+    <p id="selection"></p>
+  </div>
+  {kind==='image' && <div class="file-options">
+    <div><label for="max-side">{l('Lado máximo (px)','Max side (px)')}</label><input id="max-side" type="number" min="1" max="4096" value="1600" required /></div>
+    <div><label for="format">{l('Formato','Format')}</label><select id="format"><option>WebP</option><option>JPEG</option><option>PNG</option></select></div>
+    <div><label for="quality">{l('Calidad (1–100)','Quality (1–100)')}</label><input id="quality" type="number" min="1" max="100" value="82" required /></div>
+  </div>}
+
+  {kind==='pdf-extract' && <label>{l('Páginas (por ejemplo 3,1–2)','Pages (for example 3,1–2)')} <input id="pages" value="1" required /></label>}
+  {kind==='pdf-rotate' && <label>{l('Giro horario','Clockwise rotation')} <select id="rotation"><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select></label>}
+  {kind==='rename' && <label>{l('Prefijo de los archivos','Filename prefix')} <input id="prefix" value="swisskit" maxlength="50" required /></label>}
+  {kind==='video' && <label>{l('Instante en segundos','Timestamp in seconds')} <input id="frame" type="number" min="0" step="0.001" value="0" required /></label>}
+  <div class="actions">
+    <button class="action primary" id="process-files" disabled>{l('Procesar','Run')}</button>
+    <button class="action" id="cancel-files" type="button" disabled>{l('Cancelar','Cancel')}</button>
+  </div>
+  <progress id="progress" max="1" aria-label={l('Progreso del procesamiento','Processing progress')} hidden></progress>
+  <p id="status" role="status"></p>
+  <div class="preview" id="preview"></div>
+  <ul id="downloads"></ul>
+</form>
+<script>
+  import { type Output, type Job } from '../lib/file-engine';
+  import { convertAudio } from '../lib/audio';
+  import { videoFrame } from '../lib/video';
+  const form=document.querySelector<HTMLFormElement>('#files-tool')!;
+  const kind=form.dataset.kind!;
+  const input=document.querySelector<HTMLInputElement>('#files')!;
+  const run=document.querySelector<HTMLButtonElement>('#process-files')!;
+  const cancel=document.querySelector<HTMLButtonElement>('#cancel-files')!;
+  const status=document.querySelector('#status')!;
+  const selection=document.querySelector('#selection')!;
+  const downloads=document.querySelector('#downloads')!;
+  const preview=document.querySelector('#preview')!;
+  const drop=document.querySelector('#drop')!;
+  const progress=document.querySelector<HTMLProgressElement>('#progress')!;
+  const es=document.documentElement.lang==='es';
+  const l=(a:string,b:string)=>es?a:b;
+  let files:File[]=[];
+  let worker:Worker|undefined;
+  let controller:AbortController|undefined;
+  let version=0;
+  let urls:string[]=[];
+  function clear(){
+    urls.forEach(url=>URL.revokeObjectURL(url));
+    urls=[];downloads.replaceChildren();preview.replaceChildren();
+  }
+  function finish(){
+    controller?.abort();controller=undefined;
+    worker?.terminate();worker=undefined;run.disabled=!files.length;cancel.disabled=true;progress.hidden=true;
+  }
+  function select(list:FileList|null){
+    ++version;clear();files=Array.from(list??[]);
+    const valid=files.length <= (form.dataset.single==='true'?1:25) && files.reduce((total,file)=>total+file.size,0)<=40*1024*1024 && files.every(file=>file.size>0);
+    selection.textContent=valid ? files.map(file=>file.name).join(' · ') : '';
+    if(!valid)files=[];
+    status.textContent=valid?'':l('Selecciona archivos no vacíos dentro del límite de 40 MiB y 25 archivos (1 en herramientas de archivo único).','Choose nonempty files within the 40 MiB and 25-file limits (1 for single-file tools).');
+    finish();
+  }
+  input.addEventListener('change',()=>select(input.files));
+  drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('active');});
+  drop.addEventListener('dragleave',()=>drop.classList.remove('active'));
+  drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('active');input.value='';select((e as DragEvent).dataTransfer?.files??null);});
+  cancel.addEventListener('click',()=>{++version;finish();status.textContent=l('Operación cancelada.','Operation canceled.');});
+  function urlFor(blob:Blob){const url=URL.createObjectURL(blob);urls.push(url);return url;}
+  function show(items:Output[]){
+    for(const item of items){
+      const url=urlFor(item.blob);
+      const li=document.createElement('li');
+      const link=document.createElement('a');link.download=item.name;link.href=url;link.textContent=item.name;
+      li.append(link);downloads.append(li);
+      if(kind==='image' && item.index===0){
+        for(const [caption,src] of [[l('Antes','Before'),urlFor(files[0])],[l('Después','After'),url]]){
+          const figure=document.createElement('figure');
+          const image=document.createElement('img');image.src=src;image.alt=caption;
+          const label=document.createElement('figcaption');label.textContent=caption;
+          figure.append(image,label);preview.append(figure);
+        }
+      }
+    }
+    finish();status.textContent=l('Descargas preparadas.','Downloads ready.');
+  }
+  function failure(){clear();finish();status.textContent=l('No se pudo procesar el archivo. Comprueba el formato y los límites.','Could not process the file. Check its format and limits.');}
+  form.addEventListener('submit',async e=>{
+    e.preventDefault(); if(!files.length)return;
+    const token=++version;
+    clear();run.disabled=true;cancel.disabled=false;progress.hidden=false;progress.removeAttribute('value');
+    status.textContent=l('Procesando…','Processing…');
+    const update=(done:number,total:number)=>{progress.max=total;progress.value=done;status.textContent=done+' / '+total;};
+    try {
+      if(kind==='video'){
+        controller=new AbortController();
+        const result=await videoFrame(files[0],Number(document.querySelector<HTMLInputElement>('#frame')!.value),controller.signal);
+        if(token===version)show([result]);
+        return;
+      }
+      if(kind==='audio'){
+        const items=await convertAudio(files,()=>token!==version,update);
+        if(token===version)show(items);
+        return;
+      }
+      const job:Job={kind,files,maxSide:Number(document.querySelector<HTMLInputElement>('#max-side')?.value), format:document.querySelector<HTMLSelectElement>('#format')?.value.toLowerCase(),quality:Number(document.querySelector<HTMLInputElement>('#quality')?.value)/100,pages:document.querySelector<HTMLInputElement>('#pages')?.value,rotation:Number(document.querySelector<HTMLSelectElement>('#rotation')?.value),prefix:document.querySelector<HTMLInputElement>('#prefix')?.value};
+      worker=new Worker(new URL('../lib/file-worker.ts',import.meta.url),{type:'module'});
+      async function workerFailure(){
+        if(token!==version)return;
+        worker?.terminate();worker=undefined;
+        if(kind!=='image'){failure();return;}
+        try{
+          const {images}=await import('../lib/images');
+          const items=await images(job,update,'page',()=>token!==version);
+          if(token===version)show(items);
+        }catch{if(token===version)failure();}
+      }
+      worker.onmessage=({data})=>{
+        if(token!==version)return;
+        if(data.error)void workerFailure();
+        else if(data.items)show(data.items);
+        else update(data.done,data.total);
+      };
+      worker.onerror=()=>{void workerFailure();};
+      worker.postMessage(job);
+    } catch {if(token===version)failure();}
+  });
+  addEventListener('pagehide',event=>{if(!event.persisted){++version;finish();clear();}});
+</script>

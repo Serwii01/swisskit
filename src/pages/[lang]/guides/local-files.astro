@@ -1,0 +1,23 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import Ad from '../../../components/Ad.astro';
+import { languages,tr,toolPath,type Lang } from '../../../lib/catalog';
+export const getStaticPaths=()=>languages.map(lang=>({params:{lang}}));
+const lang=Astro.params.lang as Lang;
+const l=(es:string,en:string)=>tr(lang,[es,en]);
+const title=l('Cómo preparar imágenes para publicar','How to prepare images for publishing');
+const description=l('Elige el tamaño y formato de tus imágenes, comprueba los resultados y descarga el lote.','Choose image dimensions and format, compare the results and download the batch.');
+---
+<Layout lang={lang} title={title} description={description}>
+  <p class="crumb"><a href={'/'+lang+'/'}>SwissKit</a></p>
+  <article class="article">
+    <h1 class="page-title">{title}</h1>
+    <p>{description}</p>
+    <h2>{l('Elige un tamaño máximo','Choose a maximum size')}</h2>
+    <p>{l('Para una imagen que se muestra a 800 píxeles de ancho, 1600 píxeles permiten cubrir pantallas con densidad 2×. Flow mantiene la proporción y evita ampliar imágenes pequeñas.','For an image displayed 800 pixels wide, 1600 pixels covers a 2× density display. Flow preserves aspect ratio and avoids upscaling small images.')}</p>
+    <h2>{l('Escoge el formato','Pick a format')}</h2>
+    <p>{l('WebP o JPEG suelen ir bien para fotografías. Usa PNG si necesitas preservar bordes nítidos o guardar sin pérdida. JPEG rellena de blanco las zonas transparentes. Comprueba en la previsualización si aparecen artefactos y ajusta la calidad.','WebP or JPEG usually works well for photos. Use PNG for sharp edges or lossless storage. JPEG fills transparent areas with white. Look for artifacts in the preview and adjust quality if necessary.')}</p>
+    <a class="action" href={toolPath(lang,'image-flow')}>{l('Abrir SwissKit Flow','Open SwissKit Flow')}</a>
+  </article>
+  <Ad lang={lang} />
+</Layout>

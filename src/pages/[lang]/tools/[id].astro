@@ -1,0 +1,102 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import Catalog from '../../../components/Catalog.astro';
+import FileWorkspace from '../../../components/FileWorkspace.astro';
+import { tools,languages,tr,categories,categoryPath,toolPath,type Lang } from '../../../lib/catalog';
+export const getStaticPaths=()=>languages.flatMap(lang=>tools.map(tool=>({params:{lang,id:tool.id},props:{tool}})));
+const lang=Astro.params.lang as Lang;
+const {tool}=Astro.props;
+const l=(es:string,en:string)=>tr(lang,[es,en]);
+const title=tr(lang,tool.title);
+const description=tr(lang,tool.description);
+const category=tr(lang,categories[tool.category]);
+const related=tools.filter(t=>t.category===tool.category && t.id!==tool.id).slice(0,3);
+const home='/'+lang+'/';
+const group=categoryPath(lang,tool.category);
+const breadcrumb=Astro.site && {'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:[[home,'SwissKit'],[group,category],[toolPath(lang,tool.id),title]].map(([path,name],index)=>({'@type':'ListItem',position:index+1,name,item:new URL(path,Astro.site).href}))};
+---
+<Layout lang={lang} title={title} description={description}>
+  {breadcrumb && <script type="application/ld+json" set:html={JSON.stringify(breadcrumb).replaceAll('<','\\u003c')} />}
+  <p class="crumb"><a href={home}>SwissKit</a> / <a href={group}>{category}</a></p>
+  <h1 class="page-title">{title}</h1>
+  <p class="lede">{description}</p>
+  <button id="favorite" class="action" data-id={tool.id} aria-pressed="false">{l('Favorito','Favorite')}</button>
+  {tool.file ? <FileWorkspace lang={lang} kind={tool.file} /> :
+    <form class="workspace" id="text-tool">
+      <div class="editor">
+        <div><label for="input">{l('Entrada','Input')}</label><textarea id="input" maxlength="200000" spellcheck="false"></textarea></div>
+        <div><label for="result">{l('Resultado','Result')}</label><textarea id="result" readonly spellcheck="false"></textarea></div>
+      </div>
+      <div class="actions">
+        <button class="action primary">{l('Procesar','Run')}</button>
+        <button class="action" type="button" id="example">{l('Cargar ejemplo','Load example')}</button>
+        <button class="action" type="button" id="copy" disabled>{l('Copiar','Copy')}</button>
+        <button class="action" type="button" id="download" disabled>{l('Descargar','Download')} {(tool.output??'txt').toUpperCase()}</button>
+      </div>
+      {tool.output === 'svg' && <img id="svg-preview" class="qr-preview" alt={l('Código QR','QR code')} hidden />}
+      <p id="status" role="status"></p>
+    </form>
+  }
+  <section class="article">
+    <h2>{l('Cómo usar esta herramienta','How to use this tool')}</h2>
+    <p>{tool.file ? l('Selecciona los archivos, ajusta las opciones disponibles y pulsa Procesar. Descarga el resultado cuando aparezca bajo el formulario.','Select your files, adjust the available options, and choose Run. Download the result when it appears below the form.') : l('Pega los datos en Entrada y pulsa Procesar. Puedes copiar o descargar el resultado.','Paste your data into Input and choose Run. Copy or download the result.')}</p>
+    {tool.example && <><h3>{l('Ejemplo de entrada','Example input')}</h3><pre>{tool.example}</pre>{tool.expected !== undefined && <><h3>{l('Resultado esperado','Expected output')}</h3><pre>{tool.expected}</pre></>}</>}
+    <details><summary>{l('¿Qué límites tiene?','What are the limits?')}</summary>
+      <p>{tool.file === 'pdf-images' ? l('Hasta 40 MiB de JPEG y PNG, con un máximo de 16 megapíxeles por imagen.','Up to 40 MiB of JPEG and PNG, with a maximum of 16 megapixels per image.') : tool.file === 'pdf-split' || tool.file === 'pdf-number' ? l('Hasta 250 páginas y 40 MiB. No se admiten PDF cifrados.','Up to 250 pages and 40 MiB. Encrypted PDFs are unsupported.') : tool.file?.startsWith('pdf') ? l('Hasta 40 MiB en total. Los archivos cifrados se rechazan. Al copiar páginas pueden perderse marcadores y otros datos del documento.','Up to 40 MiB total. Encrypted files are rejected. Copying pages may drop bookmarks and other document data.') : tool.file === 'image' ? l('Hasta 40 MiB en total y 16 megapíxeles por imagen. Los formatos animados no se admiten.','Up to 40 MiB total and 16 megapixels per image. Animated formats are unsupported.') : tool.file === 'video' ? l('Hasta 40 MiB y 16 megapíxeles. Los códecs compatibles dependen del navegador.','Up to 40 MiB and 16 megapixels. Codec support depends on your browser.') : tool.file === 'audio' ? l('Hasta 40 MiB de entrada. Los códecs compatibles dependen del navegador. Se exportan pistas mono o estéreo.','Up to 40 MiB of input. Codec support depends on your browser. Output supports mono and stereo.') : tool.file === 'rename' || tool.file === 'checksum' || tool.file === 'zip' ? l('Hasta 25 archivos y 40 MiB en total.','Up to 25 files and 40 MiB total.') : tool.file ? l('Hasta 40 MiB de entrada. La extracción ZIP admite hasta 250 archivos y 60 MiB expandidos.','Up to 40 MiB of input. ZIP extraction supports up to 250 files and 60 MiB expanded.') : l('La entrada admite hasta 200 000 caracteres. Usa el ejemplo para comprobar el formato.','Input supports up to 200,000 characters. Use the example to check the format.')}</p>
+    </details>
+    <details><summary>{l('¿Se envían mis datos a un servidor?','Is my data sent to a server?')}</summary><p>{l('El procesamiento se realiza en esta pestaña. Los archivos, la entrada y el resultado permanecen en el dispositivo.','Processing happens in this tab. Files, input and output stay on your device.')}</p></details>
+  </section>
+  {related.length>0 && <section><h2>{l('Herramientas relacionadas','Related tools')}</h2><Catalog lang={lang} items={related} /></section>}
+</Layout>
+<script>
+  import { tools } from '../../../lib/catalog';
+  import { getStored,setStored } from '../../../lib/preferences';
+  const favorite=document.querySelector<HTMLButtonElement>('#favorite')!;
+  const id=favorite.dataset.id!;
+  const tool=tools.find(t=>t.id===id)!;
+  const es=document.documentElement.lang==='es';
+  const l=(a:string,b:string)=>es?a:b;
+  setStored('recent',[id,...getStored('recent').filter(t=>t!==id)].slice(0,8));
+  favorite.setAttribute('aria-pressed',String(getStored('favorites').includes(id)));
+  favorite.addEventListener('click',()=>{
+    const favorites=getStored('favorites');
+    const next=favorites.includes(id)?favorites.filter(t=>t!==id):[id,...favorites];
+    if(setStored('favorites',next)) favorite.setAttribute('aria-pressed',String(next.includes(id)));
+  });
+  const form=document.querySelector<HTMLFormElement>('#text-tool');
+  if(form){
+    const input=document.querySelector<HTMLTextAreaElement>('#input')!;
+    const output=document.querySelector<HTMLTextAreaElement>('#result')!;
+    const copy=document.querySelector<HTMLButtonElement>('#copy')!;
+    const download=document.querySelector<HTMLButtonElement>('#download')!;
+    const run=form.querySelector('button')!;
+    const status=document.querySelector('#status')!;
+    const image=document.querySelector<HTMLImageElement>('#svg-preview');
+    let previewUrl:string|undefined;
+    let rawOutput='';
+    const reset=()=>{if(previewUrl)URL.revokeObjectURL(previewUrl);if(image){image.hidden=true;image.removeAttribute('src');}rawOutput='';output.value='';status.textContent='';copy.disabled=true;download.disabled=true;};
+    input.addEventListener('input',reset);
+    document.querySelector('#example')!.addEventListener('click',()=>{reset();input.value=tool.example;input.focus();});
+    form.addEventListener('submit',async e=>{
+      e.preventDefault();reset();run.disabled=true;
+      const snapshot=input.value;
+      try {
+        const result=await tool.run!(snapshot);
+        if(input.value!==snapshot)return;
+        if(image){previewUrl=URL.createObjectURL(new Blob([result],{type:'image/svg+xml'}));image.src=previewUrl;image.hidden=false;}
+        rawOutput=result;output.value=result;copy.disabled=false;download.disabled=false;
+        status.textContent=l('Resultado preparado.','Result ready.');
+      } catch {
+        if(input.value===snapshot)status.textContent=l('No se pudo procesar la entrada. Revisa el formato del ejemplo.','Could not process input. Check the example format.');
+      } finally {run.disabled=false;}
+    });
+    copy.addEventListener('click',async ()=>{
+      try{await navigator.clipboard.writeText(rawOutput);status.textContent=l('Copiado.','Copied.');}
+      catch{output.select();status.textContent=l('Seleccionado para copiar.','Selected for copying.');}
+    });
+    download.addEventListener('click',()=>{
+      const url=URL.createObjectURL(new Blob([rawOutput],{type:tool.output==='svg'?'image/svg+xml':tool.output==='csv'?'text/csv;charset=utf-8':'text/plain;charset=utf-8'}));
+      const link=document.createElement('a');link.href=url;link.download=id+'.'+(tool.output??'txt');link.click();setTimeout(()=>URL.revokeObjectURL(url),30_000);
+    });
+  }
+</script>

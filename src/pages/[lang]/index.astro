@@ -1,0 +1,63 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import Catalog from '../../components/Catalog.astro';
+import { languages,categoryEntries,categoryPath,tools,tr,type Lang } from '../../lib/catalog';
+export const getStaticPaths = () => languages.map(lang=>({params:{lang}}));
+const lang=Astro.params.lang as Lang;
+const featured=['image-flow','merge-pdf','format-json','qr-code','word-count','csv-to-json','video-frame','create-zip','loan-payment','contrast-ratio','password','audio-to-wav'].map(id=>tools.find(tool=>tool.id===id)!);
+const l=(es:string,en:string)=>tr(lang,[es,en]);
+---
+<Layout lang={lang} title={l('Herramientas online privadas','Private online tools')} description={l('Edita archivos, transforma texto y haz cálculos desde el navegador.','Edit files, transform text and run calculations in your browser.')}>
+  <section class="hero">
+    <div>
+      <p class="category">{l('Utilidades de navegador','Browser utilities')}</p>
+      <h1>{l('Una herramienta','A tool for')}<br />{l('para cada tarea','every task')}<span>.</span></h1>
+      <p class="lede">{l('Edita archivos, transforma texto y haz cálculos. Tu trabajo se queda en tu dispositivo.','Edit files, transform text and run calculations. Your work stays on your device.')}</p>
+    </div>
+    <div class="hero-mark" aria-hidden="true"><div></div></div>
+  </section>
+  <section class="search-panel" aria-label={l('Buscar herramientas','Find tools')}>
+    <label for="search">{l('Buscar una herramienta','Search for a tool')}</label>
+    <div class="search-line"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder={l('JSON, unir PDF, WebP…','JSON, merge PDF, WebP…')} /><kbd>Ctrl K</kbd></div>
+    <p id="no-results" role="status" hidden>{l('No encontramos herramientas para esa búsqueda.','No tools match that search.')}</p>
+    <div id="search-results" hidden><Catalog lang={lang} items={tools} /></div>
+  </section>
+  <section id="personal" hidden>
+    <h2>{l('Tus herramientas','Your tools')}</h2>
+    <div id="personal-items"><Catalog lang={lang} items={tools} /></div>
+  </section>
+  <section id="catalog">
+    <div class="section-title"><h2>{l('Explorar herramientas','Explore tools')}</h2><span>{tools.length} {l('herramientas','tools')}</span></div>
+    <nav class="chips" aria-label={l('Categorías','Categories')}>{categoryEntries.map(([id,label])=><a href={categoryPath(lang,id)}>{tr(lang,label)}</a>)}</nav>
+    <Catalog lang={lang} items={featured} />
+  </section>
+  <section class="article">
+    <h2>{l('Guías','Guides')}</h2>
+    <a href={'/'+lang+'/guides/local-files/'}>{l('Cómo preparar imágenes para publicar','How to prepare images for publishing')}</a>
+  </section>
+</Layout>
+<script>
+  import Fuse from 'fuse.js';
+  import { tools } from '../../lib/catalog';
+  import { getStored } from '../../lib/preferences';
+  const fuse=new Fuse(tools,{keys:['title','description','keywords','id','category'],threshold:0.35,ignoreLocation:true});
+  const search=document.querySelector<HTMLInputElement>('#search')!;
+  const results=document.querySelector<HTMLElement>('#search-results')!;
+  const noResults=document.querySelector<HTMLElement>('#no-results')!;
+  const resultList=results.querySelector('ul')!;
+  const entries=new Map(Array.from(resultList.children,el=>[(el as HTMLElement).dataset.tool,el as HTMLElement]));
+  search.addEventListener('input',()=>{
+    const query=search.value.trim();
+    const matches=fuse.search(query);
+    for(const entry of entries.values()) entry.hidden=true;
+    for(const {item} of matches){ const entry=entries.get(item.id)!; entry.hidden=false; resultList.append(entry); }
+    results.hidden=!query;
+    noResults.hidden=!query || matches.length>0;
+  });
+  const personal=document.querySelector<HTMLElement>('#personal')!;
+  const ids=[...new Set([...getStored('favorites'),...getStored('recent')])];
+  const list=personal.querySelector('ul')!;
+  const personalEntries=new Map(Array.from(list.children,el=>[(el as HTMLElement).dataset.tool,el]));
+  list.replaceChildren(...ids.flatMap(id=>personalEntries.get(id) ?? []));
+  personal.hidden=!list.children.length;
+</script>

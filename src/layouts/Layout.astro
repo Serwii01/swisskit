@@ -1,0 +1,66 @@
+---
+import '../styles/global.css';
+import Command from '../components/Command.astro';
+import { tr, type Lang } from '../lib/catalog';
+const { lang, title, description, noindex = false } = Astro.props as { lang: Lang; title: string; description: string; noindex?: boolean };
+const l = (es: string, en: string) => tr(lang,[es,en]);
+const other = lang === 'es' ? 'en' : 'es';
+const alternate = Astro.url.pathname.replace(/^\/(es|en)(?=\/|$)/, '/' + other);
+const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : undefined;
+---
+<!doctype html>
+<html lang={lang}>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{title} · SwissKit</title>
+  <meta name="description" content={description} />
+  {noindex && <meta name="robots" content="noindex" />}
+  {canonical && <link rel="canonical" href={canonical} />}
+  {Astro.site && <link rel="alternate" hreflang={lang} href={canonical} />}
+  {Astro.site && <link rel="alternate" hreflang={other} href={new URL(alternate, Astro.site)} />}
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content={title + ' · SwissKit'} />
+  <meta property="og:description" content={description} />
+  {canonical && <meta property="og:url" content={canonical} />}
+  <meta name="theme-color" content="#e9322a" />
+  <link rel="icon" href="/mark.svg" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <script is:inline>
+    try {const saved=localStorage.getItem('swisskit.theme');if(saved)document.documentElement.dataset.theme=saved;} catch {}
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">{l('Saltar al contenido','Skip to content')}</a>
+  <header class="top">
+    <div class="wrap bar">
+      <a class="brand" href={'/'+lang+'/'}><img src="/mark.svg" width="32" height="32" alt="" /> SwissKit</a>
+      <nav aria-label={l('Navegación principal','Main navigation')}>
+        <a href={'/'+lang+'/#catalog'}>{l('Herramientas','Tools')}</a>
+        <a href={'/'+lang+'/tools/image-flow/'}>Flow</a>
+        <a href={alternate} lang={other} aria-label={l('English','Español')}>{other.toUpperCase()}</a>
+        <button id="command-open" class="icon" aria-label={l('Buscar herramientas','Find tools')}>⌕</button>
+        <button id="theme" class="icon" aria-label={l('Cambiar tema','Toggle theme')}>◐</button>
+      </nav>
+    </div>
+  </header>
+  <Command lang={lang} />
+  <main id="main" class="wrap"><slot /></main>
+  <footer class="wrap foot">
+    <a class="brand" href={'/'+lang+'/'}>SwissKit</a>
+    <p>{l('Tus archivos se procesan en tu dispositivo.','Your files are processed on your device.')}</p>
+    <nav aria-label={l('Información','Information')}>
+      {['legal','privacy','cookies','terms','contact'].map((id,i)=><a href={'/'+lang+'/info/'+id+'/'}>{l(['Aviso legal','Privacidad','Cookies','Términos','Contacto'][i],['Legal notice','Privacy','Cookies','Terms','Contact'][i])}</a>)}
+    </nav>
+  </footer>
+  <script>
+    document.querySelector('#theme')?.addEventListener('click',()=>{
+      const root=document.documentElement;
+      const dark=root.dataset.theme ? root.dataset.theme==='dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+      root.dataset.theme=dark?'light':'dark';
+      try {localStorage.setItem('swisskit.theme',root.dataset.theme);} catch {}
+    });
+    if(import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+  </script>
+</body>
+</html>

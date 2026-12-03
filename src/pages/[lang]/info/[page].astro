@@ -1,0 +1,20 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import { languages,tr,type Lang } from '../../../lib/catalog';
+export function getStaticPaths(){
+const pages = {
+  legal:[['Aviso legal','Legal notice'],['Titular: [nombre o razón social pendiente]. Identificación fiscal: [pendiente]. Domicilio: [pendiente]. Contacto: [correo pendiente].','Operator: [name or legal entity pending]. Tax ID: [pending]. Address: [pending]. Contact: [email pending].']],
+  privacy:[['Privacidad','Privacy'],['SwissKit procesa tus archivos y textos en el dispositivo. Guarda idioma en la URL y tema, favoritos e historial reciente en el almacenamiento local. El proveedor de alojamiento puede registrar solicitudes HTTP. Responsable, plazos y canal de derechos: [pendientes de completar].','SwissKit processes your files and text on your device. Language is in the URL, and theme, favorites and recent tools use local storage. The hosting provider may log HTTP requests. Controller, retention periods and rights contact: [pending].']],
+  cookies:[['Cookies y almacenamiento','Cookies and storage'],['El sitio usa almacenamiento local para preferencias, favoritos y herramientas recientes. El modo sin conexión usa la caché del navegador. Se pueden borrar desde los ajustes del sitio. Datos de CMP, proveedores y cookies publicitarias: [pendientes de completar antes de activar anuncios].','The site uses local storage for preferences, favorites and recent tools. Offline mode uses browser caches. Both can be cleared in site settings. CMP, vendor and advertising cookie details: [pending before ads are enabled].']],
+  terms:[['Términos de uso','Terms of use'],['Comprueba que tienes permiso para procesar los archivos que selecciones. Conserva los originales y revisa los resultados antes de usarlos. Titular, jurisdicción y contacto: [pendientes de completar].','Make sure you have permission to process the files you select. Keep the originals and review outputs before use. Operator, jurisdiction and contact: [pending].']],
+  contact:[['Contacto','Contact'],['Consultas, errores y solicitudes sobre privacidad: [dirección de correo pendiente].','Questions, issues and privacy requests: [email address pending].']],
+} as const;
+return languages.flatMap(lang=>Object.entries(pages).map(([page,content])=>({params:{lang,page},props:{content}})));
+}
+const lang=Astro.params.lang as Lang;
+const {content}=Astro.props;
+---
+<Layout lang={lang} title={tr(lang,content[0])} description={tr(lang,content[1])} noindex>
+  <h1 class="page-title">{tr(lang,content[0])}</h1>
+  <p class="article">{tr(lang,content[1])}</p>
+</Layout>

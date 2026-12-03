@@ -1,0 +1,64 @@
+---
+import {tr,type Lang} from '../lib/catalog';
+const {lang}=Astro.props as {lang:Lang};
+const l=(es:string,en:string)=>tr(lang,[es,en]);
+---
+<dialog id="command" aria-labelledby="command-label">
+  <div class="command-head"><label id="command-label" for="command-search">{l('Buscar herramientas','Find tools')}</label><form method="dialog"><button class="icon" aria-label={l('Cerrar','Close')}>×</button></form></div>
+  <input id="command-search" type="search" placeholder={l('Ej. unir PDF','E.g. merge PDF')} />
+  <p id="command-empty" role="status" hidden>{l('Sin resultados.','No results.')}</p>
+  <ul id="command-results"></ul>
+</dialog>
+<script>
+  import Fuse from 'fuse.js';
+  import {categories,toolPath,tools,tr,type Lang} from '../lib/catalog';
+  import {getStored} from '../lib/preferences';
+  const lang=document.documentElement.lang as Lang;
+  const dialog=document.querySelector<HTMLDialogElement>('#command')!;
+  const input=document.querySelector<HTMLInputElement>('#command-search')!;
+  const list=document.querySelector<HTMLUListElement>('#command-results')!;
+  const empty=document.querySelector<HTMLElement>('#command-empty')!;
+  const index=new Fuse(tools,{keys:['title','description','keywords','id','category'],ignoreLocation:true,threshold:.35});
+  let links:HTMLAnchorElement[]=[];
+  function render(){
+    const query=input.value.trim();
+    const recents=getStored('recent').flatMap(id=>tools.find(tool=>tool.id===id)??[]);
+    const found=query ? index.search(query,{limit:9}).map(match=>match.item) : [...new Set([...recents,...tools])].slice(0,7);
+    links=found.map(tool=>{
+      const link=document.createElement('a');
+      link.href=toolPath(lang,tool.id);
+      const group=document.createElement('small');group.textContent=tr(lang,categories[tool.category]);
+      link.append(tr(lang,tool.title),group);
+      return link;
+    });
+    list.replaceChildren(...links.map(link=>{const li=document.createElement('li');li.append(link);return li;}));
+    empty.hidden=links.length>0;
+  }
+  function open(){
+    if(dialog.open)return;
+    input.value='';render();dialog.showModal();input.focus();
+  }
+  input.addEventListener('input',render);
+  document.querySelector('#command-open')?.addEventListener('click',open);
+  document.addEventListener('keydown',event=>{
+    if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){event.preventDefault();open();}
+  });
+  dialog.addEventListener('keydown',event=>{
+    const active=links.indexOf(document.activeElement as HTMLAnchorElement);
+    if(event.key==='Enter'&&document.activeElement===input&&links.length){event.preventDefault();links[0].click();}
+    if(event.key==='ArrowDown'&&links.length){event.preventDefault();links[Math.min(active+1,links.length-1)].focus();}
+    if(event.key==='ArrowUp'&&active>=0){event.preventDefault();(links[active-1]??input).focus();}
+  });
+  dialog.addEventListener('click',event=>{if(event.target===dialog){const rect=dialog.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)dialog.close();}});
+</script>
+<style>
+  dialog{width:min(36rem,calc(100% - 1.5rem));max-height:80vh;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:1rem}
+  dialog::backdrop{background:rgba(0,0,0,.55)}
+  .command-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:.6rem}
+  input{width:100%}
+  ul{list-style:none;padding:0;margin:.65rem 0 0}
+  li+li{border-top:1px solid var(--line)}
+  li a{display:flex;justify-content:space-between;gap:.45rem;padding:.45rem;text-decoration:none}
+  li a:hover,li a:focus-visible{background:var(--bg);color:var(--red)}
+  small{color:var(--muted)}
+</style>
