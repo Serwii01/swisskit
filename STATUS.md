@@ -25,3 +25,13 @@ Aplicación estática implementada con 100 herramientas en 15 categorías y 200 
 - Revisión visual en escritorio, móvil en modo oscuro y pantalla de Flow.
 - Build con 245 páginas HTML y sitemap de prueba con 234 URL, incluidas las 200 rutas de herramienta. El test de Cloudflare Pages comprueba el límite por archivo.
 - La auditoría npm devolvió cero vulnerabilidades conocidas.
+## Siguientes pasos
+- [ ] Implementar OCR, Excel y edición multimedia para ampliar el catálogo.
+- [ ] Configurar dominio, SITE_URL, datos legales y CMP antes de solicitar AdSense.
+
+## Última sesión
+
+### 2026-12-03
+- Creé SwissKit con 100 herramientas bilingües y procesamiento local.
+- Verifiqué TypeScript, 87 pruebas unitarias, 107 de navegador y el build estático.
+- Subí el commit inicial 142ba75 a origin/main y abrí la vista previa local.
